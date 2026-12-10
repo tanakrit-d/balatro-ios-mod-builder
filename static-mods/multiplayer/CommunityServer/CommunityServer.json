@@ -1,0 +1,11 @@
+{
+  "id": "CommunityServer",
+  "name": "Community Server",
+  "author": ["tanakrit-d"],
+  "description": "Change the Community server used by Multiplayer API.",
+  "prefix": "communityserver",
+  "main_file": "main.lua",
+  "priority": 100020,
+  "version": "1.0.0",
+  "dependencies": ["MultiplayerAPI (>=1.0.5)", "PlayerName (>=1.0.2)"]
+}

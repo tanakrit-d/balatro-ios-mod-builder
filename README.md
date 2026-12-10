@@ -12,6 +12,7 @@ Creates and bundles pre-modded versions of Multiplayer and Pokermon.
 | Multiplayer 0.5.5 | ✓ | — | — | Provides the archived multiplayer experience. |
 | Multiplayer PvP | — | ✓ | — | Adds competitive multiplayer games. |
 | MultiplayerAPI | — | ✓ | — | Handles multiplayer accounts, connections, and lobbies. |
+| [Community Server](static-mods/multiplayer/CommunityServer) | — | ✓ | — | Changes the Community server from inside Balatro. |
 | Pokermon | — | — | ✓ | Adds Pokémon-themed Jokers and other content. |
 
 All streams also include Lovely, the runtime injector used to apply mod patches.
@@ -26,7 +27,9 @@ Includes the original [Multiplayer 0.5.5](https://github.com/Balatro-Multiplayer
 
 Includes patched Multiplayer PvP and MultiplayerAPI from [BalatroMultiplayerMobile releases](https://github.com/tanakrit-d/BalatroMultiplayerMobile/releases), with Steam-free Community login and native iOS TLS support.
 
-Set the bundled server defaults in [`mod-configs/multiplayer/MultiplayerAPI/config.lua`](mod-configs/multiplayer/MultiplayerAPI/config.lua). Existing Steamodded saved settings on a device take precedence.
+Change the hostname, port, and HTTPS setting through **Mods → Community Server → Config → Edit server settings**. Leave your lobby or matchmaking queue first. Use **Save & Reconnect** to apply the change immediately, or **Reset to Defaults** followed by **Save** to restore the bundled settings.
+
+Set build-time defaults in [`mod-configs/multiplayer/MultiplayerAPI/config.lua`](mod-configs/multiplayer/MultiplayerAPI/config.lua). Settings saved on the device survive IPA updates.
 
 Rename the active profile through its name field or **Mods → Player Name → Config**, using the device keyboard. Its name also applies to supported multiplayer mods; leave your lobby before renaming.
 

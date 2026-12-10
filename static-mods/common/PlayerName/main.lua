@@ -3,32 +3,21 @@
 do
     local mod = SMODS.current_mod
     local names = assert(SMODS.load_file('names.lua', mod.id))()
+    local input = assert(SMODS.load_file('native_input.lua', mod.id))()
     local utf8 = require('utf8')
     local editor
     local sync_timer = 0
     names.install()
 
-    local function refresh_text()
-        editor.display = editor.value:sub(1, editor.cursor) .. '|'
-            .. editor.composition .. editor.value:sub(editor.cursor + 1)
-    end
-
     local function stop_input()
         if not editor then return end
-        local old = editor
+        input.stop(editor)
         editor = nil
-        love.keyboard.setTextInput(old.text_input)
-        love.keyboard.setKeyRepeat(old.key_repeat)
     end
 
-    local function focus_input()
-        if not editor then return end
-        local w, h = love.graphics.getDimensions()
-        -- The panel sits at the top; tell SDL where input is displayed so it
-        -- can keep it above the native keyboard, including in landscape.
-        love.keyboard.setTextInput(true, 0, 0, w, math.floor(h * 0.35))
+    G.FUNCS.player_name_focus = function()
+        if editor then input.focus() end
     end
-    G.FUNCS.player_name_focus = focus_input
 
     G.FUNCS.player_name_cancel = function()
         local back = editor and editor.back
@@ -89,10 +78,11 @@ do
             value = value, cursor = #value, composition = '', display = '',
             profile_index = index, profile = profile, back = back,
             message = 'Active profile only. Online play may reconnect.',
-            text_input = love.keyboard.hasTextInput(),
-            key_repeat = love.keyboard.hasKeyRepeat(),
+            limit = names.limit,
+            limit_message = 'Name too long (maximum 16 bytes).',
+            input_message = 'Active profile only. Online play may reconnect.',
         }
-        refresh_text()
+        input.refresh(editor)
         local function text_row(text, scale)
             return { n = G.UIT.R, config = { align = 'cm', padding = 0.03 }, nodes = {
                 { n = G.UIT.T, config = { text = text, scale = scale, colour = G.C.UI.TEXT_LIGHT } },
@@ -129,9 +119,7 @@ do
             },
         } })
         editor.overlay = G.OVERLAY_MENU
-        G.CONTROLLER.text_input_hook = nil
-        love.keyboard.setKeyRepeat(true)
-        focus_input()
+        input.start(editor)
     end
 
     G.FUNCS.player_name_open = function() open_editor('openModUI_' .. mod.id) end
@@ -185,69 +173,7 @@ do
         return create_input(args)
     end
 
-    local textinput = love.textinput
-    love.textinput = function(text)
-        if not editor then
-            if textinput then return textinput(text) end
-            return
-        end
-        text = text:gsub('%c', '')
-        if not utf8.len(text) then return end
-        local value = editor.value:sub(1, editor.cursor) .. text .. editor.value:sub(editor.cursor + 1)
-        -- One global limit, checked before insertion; never split UTF-8.
-        if #value > names.limit then
-            editor.message = 'Name too long (maximum 16 bytes).'
-            return
-        end
-        editor.value = value
-        editor.cursor = editor.cursor + #text
-        editor.composition = ''
-        editor.message = 'Active profile only. Online play may reconnect.'
-        refresh_text()
-    end
-
-    local textedited = love.textedited
-    love.textedited = function(text, start, length)
-        if not editor then
-            if textedited then return textedited(text, start, length) end
-            return
-        end
-        editor.composition = text
-        refresh_text()
-    end
-
-    local keypressed = love.keypressed
-    love.keypressed = function(key, ...)
-        if not editor then
-            if keypressed then return keypressed(key, ...) end
-            return
-        end
-        if key == 'escape' then return G.FUNCS.player_name_cancel() end
-        if key == 'return' or key == 'kpenter' then
-            -- Done dismisses the keyboard; Save is always explicit.
-            love.keyboard.setTextInput(false)
-            return
-        end
-        if editor.composition ~= '' then return end
-        local value, cursor = editor.value, editor.cursor
-        if key == 'backspace' and cursor > 0 then
-            local previous = utf8.offset(value, -1, cursor + 1)
-            editor.value = value:sub(1, previous - 1) .. value:sub(cursor + 1)
-            editor.cursor = previous - 1
-        elseif key == 'delete' and cursor < #value then
-            local following = utf8.offset(value, 2, cursor + 1) or (#value + 1)
-            editor.value = value:sub(1, cursor) .. value:sub(following)
-        elseif key == 'left' and cursor > 0 then
-            editor.cursor = utf8.offset(value, -1, cursor + 1) - 1
-        elseif key == 'right' and cursor < #value then
-            editor.cursor = (utf8.offset(value, 2, cursor + 1) or (#value + 1)) - 1
-        elseif key == 'home' then
-            editor.cursor = 0
-        elseif key == 'end' then
-            editor.cursor = #value
-        end
-        refresh_text()
-    end
+    input.install(function() return editor end, G.FUNCS.player_name_cancel)
 
     local update = love.update
     love.update = function(dt, ...)
@@ -266,9 +192,4 @@ do
         return result
     end
 
-    local focus = love.focus
-    love.focus = function(focused)
-        if editor and not focused then love.keyboard.setTextInput(false) end
-        if focus then return focus(focused) end
-    end
 end
