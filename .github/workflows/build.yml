@@ -26,9 +26,9 @@ concurrency:
   group: ios-builder
   cancel-in-progress: false
 jobs:
-  build:
-    if: github.repository == 'tanakrit-d/balatro-ios-mod-builder'
-    runs-on: macos-latest
+  plan:
+    if: github.repository == 'tanakrit-d/balatro-ios-mod-builder' && github.event_name != 'push'
+    runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.resolve.outputs.build }}
     steps:
@@ -40,20 +40,46 @@ jobs:
       - run: uv sync --frozen --no-install-project --no-dev
       - run: uv run --no-sync python -m unittest discover -s tests -v
       - id: resolve
-        if: github.event_name != 'push'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           BUILD_STREAM: ${{ inputs.stream || 'current' }}
           REPLACE_IPA: ${{ inputs.replace_ipa || false }}
-        run: |
-          uv run --no-sync python scripts/build_plan.py
-      - name: Rebuild Mobile Maker runtime with pinned dependencies
+        run: uv run --no-sync python scripts/build_plan.py
+      - uses: actions/upload-artifact@v7
         if: steps.resolve.outputs.build == 'true'
+        with:
+          name: build-plan
+          path: versions.lock.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+  build:
+    needs: plan
+    if: >-
+      ${{ !cancelled() && github.repository == 'tanakrit-d/balatro-ios-mod-builder' &&
+      (github.event_name == 'push' ||
+       (needs.plan.result == 'success' && needs.plan.outputs.build == 'true')) }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
+      - run: uv sync --frozen --no-install-project --no-dev
+      - run: uv run --no-sync python -m unittest discover -s tests -v
+      - uses: actions/download-artifact@v8
+        if: github.event_name != 'push'
+        with:
+          name: build-plan
+          path: .
+      - name: Rebuild Mobile Maker runtime with pinned dependencies
+        if: github.event_name != 'push'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: uv run --no-sync python scripts/runtime.py
       - name: Build selected streams
-        if: steps.resolve.outputs.build == 'true'
+        if: github.event_name != 'push'
         env:
           BALATRO_GAME_KEY: ${{ secrets.BALATRO_GAME_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -63,7 +89,7 @@ jobs:
             uv run --no-sync python scripts/builder.py build --stream "$stream" --base .build/base.ipa
           done
       - uses: actions/upload-artifact@v7
-        if: steps.resolve.outputs.build == 'true'
+        if: github.event_name != 'push'
         with:
           name: balatro-ios
           path: |
@@ -72,8 +98,8 @@ jobs:
           retention-days: 7
   publish:
     needs: build
-    if: needs.build.outputs.build == 'true'
-    runs-on: macos-latest
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
